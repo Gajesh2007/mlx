@@ -127,6 +127,19 @@ class Recv : public DistPrimitive {
   int src_;
 };
 
+class MaskedAllReduce : public DistPrimitive {
+ public:
+  MaskedAllReduce(Stream stream, Group group)
+      : DistPrimitive(stream, group) {}
+
+  void eval_cpu(const std::vector<array>& inputs, std::vector<array>& outputs)
+      override;
+  void eval_gpu(const std::vector<array>& inputs, std::vector<array>& outputs)
+      override;
+
+  DEFINE_NAME(MaskedAllReduce);
+};
+
 class ReduceScatter : public DistPrimitive {
  public:
   enum ReduceType { Sum, Min, Max };

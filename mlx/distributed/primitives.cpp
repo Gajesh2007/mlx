@@ -51,6 +51,28 @@ std::vector<array> AllReduce::vjp(
   return cotangents;
 }
 
+std::pair<std::vector<array>, std::vector<int>> MaskedAllReduce::vmap(
+    const std::vector<array>& inputs,
+    const std::vector<int>& axes) {
+  return {{masked_all_sum(inputs[0], inputs[1], group(), stream())}, axes};
+}
+
+std::vector<array> MaskedAllReduce::jvp(
+    const std::vector<array>& primals,
+    const std::vector<array>& tangents,
+    const std::vector<int>&) {
+  // Mask cancels out in gradients, so just all_sum the tangent
+  return {all_sum(tangents[0], group(), stream())};
+}
+
+std::vector<array> MaskedAllReduce::vjp(
+    const std::vector<array>& primals,
+    const std::vector<array>& cotangents,
+    const std::vector<int>&,
+    const std::vector<array>& outputs) {
+  return cotangents;
+}
+
 std::pair<std::vector<array>, std::vector<int>> AllGather::vmap(
     const std::vector<array>& inputs,
     const std::vector<int>& axes) {

@@ -39,6 +39,12 @@ MLX_API array recv_like(
     std::optional<Group> group = std::nullopt,
     StreamOrDevice s = {});
 
+MLX_API array masked_all_sum(
+    const array& x,
+    const array& mask,
+    std::optional<Group> group = std::nullopt,
+    StreamOrDevice s = {});
+
 MLX_API array all_max(
     const array& x,
     std::optional<Group> group = std::nullopt,

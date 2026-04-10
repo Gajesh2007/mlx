@@ -55,6 +55,59 @@ void AllReduce::eval_cpu(
   }
 }
 
+void MaskedAllReduce::eval_cpu(
+    const std::vector<array>& inputs,
+    std::vector<array>& outputs) {
+  assert(inputs.size() == 2);  // x and mask
+  assert(outputs.size() == 1);
+
+  auto& x_in = inputs[0];
+  auto& mask_in = inputs[1];
+  auto ws = group().size();
+
+  // Allocate output buffer
+  outputs[0].set_data(allocator::malloc(outputs[0].nbytes()));
+
+  // Ensure x is contiguous — get a working buffer
+  auto [x_contig, x_copied] = ensure_row_contiguous(x_in, stream());
+
+  // Add mask to x IN-PLACE in the contiguous buffer (fused, no extra kernel)
+  {
+    auto* xdata = x_contig.data<float>();
+    auto mask_contig = mask_in.flags().row_contiguous
+        ? mask_in
+        : contiguous_copy_cpu(mask_in, stream());
+    auto* mdata = mask_contig.data<float>();
+    auto n = x_contig.data_size();
+    auto mn = mask_contig.data_size();
+    for (size_t i = 0; i < n; i++) {
+      xdata[i] += mdata[i % mn];  // broadcast mask
+    }
+  }
+
+  // All-sum the masked data (RDMA sends masked buffer)
+  distributed::detail::all_sum(group(), x_contig, outputs[0], stream());
+
+  // Subtract ws * mask from output (fused, no extra kernel)
+  {
+    auto* odata = outputs[0].data<float>();
+    auto mask_contig = mask_in.flags().row_contiguous
+        ? mask_in
+        : contiguous_copy_cpu(mask_in, stream());
+    auto* mdata = mask_contig.data<float>();
+    auto n = outputs[0].data_size();
+    auto mn = mask_contig.data_size();
+    for (size_t i = 0; i < n; i++) {
+      odata[i] -= static_cast<float>(ws) * mdata[i % mn];
+    }
+  }
+
+  if (x_copied) {
+    auto& enc = cpu::get_command_encoder(stream());
+    enc.add_temporary(x_contig);
+  }
+}
+
 void AllGather::eval_cpu(
     const std::vector<array>& inputs,
     std::vector<array>& outputs) {

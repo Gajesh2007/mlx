@@ -134,6 +134,40 @@ void init_distributed(nb::module_& parent_module) {
           array: The sum of all ``x`` arrays.
       )pbdoc");
   m.def(
+      "masked_all_sum",
+      [](const ScalarOrArray& x,
+         const ScalarOrArray& mask,
+         std::optional<mx::distributed::Group> group,
+         mx::StreamOrDevice s) {
+        return mx::distributed::masked_all_sum(
+            to_array(x), to_array(mask), group, s);
+      },
+      "x"_a,
+      "mask"_a,
+      nb::kw_only(),
+      "group"_a = nb::none(),
+      "stream"_a = nb::none(),
+      nb::sig(
+          "def masked_all_sum(x: array, mask: array, *, group: Optional[Group] = None, stream: Union[None, Stream, Device] = None) -> array"),
+      R"pbdoc(
+        Encrypted all reduce sum with additive masking.
+
+        Adds mask to x before the RDMA send and subtracts ws*mask after
+        receive. The mask add/subtract are fused into the all_sum primitive
+        with zero extra Metal kernel launches.
+
+        Mathematically: result = all_sum(x + mask) - ws * mask = all_sum(x)
+
+        Args:
+          x (array): Input array.
+          mask (array): Mask array (broadcast to match x shape).
+          group (Group): Process group. Default: ``None`` (global).
+          stream (Stream, optional): Stream or device. Default: ``None``.
+
+        Returns:
+          array: The sum of all ``x`` arrays (mask cancels out).
+      )pbdoc");
+  m.def(
       "all_max",
       [](const ScalarOrArray& x,
          std::optional<mx::distributed::Group> group,
